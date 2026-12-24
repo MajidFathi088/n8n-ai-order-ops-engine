@@ -1,0 +1,66 @@
+{
+  "name": "04_global_error_handler_dlq",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "dafcf9dd-89b8-49a0-a5f0-93cc73edf341",
+      "name": "Error Trigger"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO error_dlq (source_workflow, failed_node, error_message, execution_url)\nVALUES ($1, $2, $3, $4)\nRETURNING id, source_workflow, failed_node, created_at;",
+        "options": {
+          "queryReplacement": "={{ [ $json.workflow.name, $json.execution.lastNodeExecuted, $json.execution.error.message, $json.execution.url ] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        224,
+        0
+      ],
+      "id": "16eff721-9e44-4b47-ad1c-64d9a5637a72",
+      "name": "Execute a SQL query",
+      "credentials": {
+        "postgres": {
+          "id": "X8ByQcrnDy0eInPg",
+          "name": "Postgres account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "8dd2eea0-21a2-48f2-9b3b-cd583e8f00d6",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "c734aa058f67c77efc0d81d47716c8fd9f15ea4114a1120658af7f4ef0e82ce7"
+  },
+  "nodeGroups": [],
+  "id": "ECwYoshOyudLK0qa",
+  "tags": []
+}

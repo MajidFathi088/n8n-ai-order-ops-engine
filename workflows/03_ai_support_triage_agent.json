@@ -1,0 +1,194 @@
+{
+  "name": "03_ai_support_triage_agent",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        0,
+        0
+      ],
+      "id": "c049ae11-4f91-4a01-8091-40d344bb366a",
+      "name": "When chat message received",
+      "webhookId": "57a64890-7cb7-4436-9885-a305330690ef"
+    },
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "You are a concise e-commerce support agent connected to PostgreSQL.\n1) Use lookup_order to check real order status before answering order questions; never guess.\n2) When a customer reports an issue or requests a refund/help, use create_ticket to save a structured ticket in the database (department: billing/tech/shipping/sales, priority: 1=urgent to 3=low).",
+          "maxIterations": 5
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        224,
+        0
+      ],
+      "id": "d4b91548-f165-4d50-9e16-4f2287a0ab04",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "options": {
+          "temperature": 0
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        96,
+        208
+      ],
+      "id": "dac40119-8d62-4415-887a-638a9869fc8b",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "OyjVuCXanvfum7d2",
+          "name": "Google Gemini(PaLM) Api account 2"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.memoryPostgresChat",
+      "typeVersion": 1.4,
+      "position": [
+        240,
+        208
+      ],
+      "id": "bd8a7519-3f0a-4bb2-9067-00a309031dcf",
+      "name": "Postgres Chat Memory",
+      "credentials": {
+        "postgres": {
+          "id": "X8ByQcrnDy0eInPg",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Look up an e-commerce order by order_id",
+        "operation": "executeQuery",
+        "query": "SELECT order_id, customer_name, product_title, quantity, total_amount, status\nFROM orders\nWHERE order_id = $1;",
+        "options": {
+          "queryReplacement": "={{ [ $fromAI('order_id', 'Exact order ID, e.g. ORD-2026-1001', 'string') ] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgresTool",
+      "typeVersion": 2.9,
+      "position": [
+        352,
+        304
+      ],
+      "id": "da7010ae-408d-42ea-b971-1dd789adec36",
+      "name": "lookup_order",
+      "credentials": {
+        "postgres": {
+          "id": "X8ByQcrnDy0eInPg",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Save a classified customer support ticket",
+        "operation": "executeQuery",
+        "query": "INSERT INTO support_tickets (\n  ticket_ref, order_id, customer_email, message, department, priority, summary\n)\nVALUES ($1, $2, $3, $4, $5, $6, $7)\nON CONFLICT (ticket_ref) DO NOTHING\nRETURNING id, ticket_ref, department, priority;",
+        "options": {
+          "queryReplacement": "={{ [ $fromAI('ticket_ref', 'Unique short ref like TKT-1001', 'string'), $fromAI('order_id', 'Related order ID', 'string'), $fromAI('customer_email', 'Customer email', 'string'), $fromAI('message', 'Original customer complaint', 'string'), $fromAI('department', 'billing, tech, shipping, or sales', 'string'), $fromAI('priority', 'Integer 1=urgent, 2=normal, 3=low', 'number'), $fromAI('summary', 'One-line summary', 'string') ] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgresTool",
+      "typeVersion": 2.9,
+      "position": [
+        480,
+        304
+      ],
+      "id": "d148ccca-bd45-44a4-b7d6-de5da93d2162",
+      "name": "create_ticket",
+      "credentials": {
+        "postgres": {
+          "id": "X8ByQcrnDy0eInPg",
+          "name": "Postgres account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Postgres Chat Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "lookup_order": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "create_ticket": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "50f09fc2-5fdc-4ec0-a3d3-2761e4f35888",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "c734aa058f67c77efc0d81d47716c8fd9f15ea4114a1120658af7f4ef0e82ce7"
+  },
+  "nodeGroups": [],
+  "id": "LDRkrETjCBsTXFJR",
+  "tags": []
+}

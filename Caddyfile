@@ -1,0 +1,3 @@
+ops.example.com {
+    reverse_proxy n8n:5678
+}

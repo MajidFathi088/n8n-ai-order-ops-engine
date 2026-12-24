@@ -1,0 +1,111 @@
+{
+  "name": "01_order_intake_gateway",
+  "nodes": [
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ $json.body }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        224,
+        0
+      ],
+      "id": "5c20e3d2-60c0-4b08-a77c-a5595a536433",
+      "name": "Unwrap_Order_Body"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "FbLeIicNAx8BH5Uv",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/FbLeIicNAx8BH5Uv",
+          "cachedResultName": "02_order_processor_worker"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        448,
+        0
+      ],
+      "id": "b866be1e-d0af-4766-9d20-af73ac117386",
+      "name": "Dispatch_Order_Worker"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "v1/orders",
+        "authentication": "headerAuth",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "84e559c6-dd8a-46df-a02d-45d22b608b7b",
+      "name": "X-Webhook-Secret",
+      "webhookId": "2821e9e1-4979-4daa-9f81-8e393dafc677",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "V8kof52fjgwttS0Z",
+          "name": "X-Webhook-Secret"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Unwrap_Order_Body": {
+      "main": [
+        [
+          {
+            "node": "Dispatch_Order_Worker",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "X-Webhook-Secret": {
+      "main": [
+        [
+          {
+            "node": "Unwrap_Order_Body",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "dcd65520-130c-40fb-9f0b-1e7fc296c6bd",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "c734aa058f67c77efc0d81d47716c8fd9f15ea4114a1120658af7f4ef0e82ce7"
+  },
+  "nodeGroups": [],
+  "id": "buIqdF8h0gXhVG5O",
+  "tags": []
+}
