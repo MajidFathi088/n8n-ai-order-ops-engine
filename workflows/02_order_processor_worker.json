@@ -1,456 +1,486 @@
 {
-  "name": "02_order_processor_worker",
-  "nodes": [
-    {
-      "parameters": {
-        "inputSource": "passthrough"
-      },
-      "type": "n8n-nodes-base.executeWorkflowTrigger",
-      "typeVersion": 1.3,
-      "position": [
-        0,
-        0
-      ],
-      "id": "16c953ee-2d5f-4af1-a46a-097a96692426",
-      "name": "When Executed by Another Workflow"
-    },
-    {
-      "parameters": {
-        "conditions": {
-          "options": {
-            "caseSensitive": true,
-            "leftValue": "",
-            "typeValidation": "strict",
-            "version": 4
-          },
-          "conditions": [
-            {
-              "id": "589f35e4-883f-464b-bc20-886499c1614b",
-              "leftValue": "={{ $json.quantity }}",
-              "rightValue": 0,
-              "operator": {
-                "type": "number",
-                "operation": "gt"
-              }
-            }
-          ],
-          "combinator": "and"
-        },
-        "options": {}
-      },
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.4,
-      "position": [
-        224,
-        0
-      ],
-      "id": "061b004d-ddf8-40d0-af52-751c5f929656",
-      "name": "Validate_Quantity"
-    },
-    {
-      "parameters": {
-        "errorMessage": "=Invalid order quantity ({{ $json.quantity }}) for order {{ $json.order_id }}"
-      },
-      "type": "n8n-nodes-base.stopAndError",
-      "typeVersion": 1,
-      "position": [
-        448,
-        96
-      ],
-      "id": "121dae4f-6626-450d-959a-240f1deabb78",
-      "name": "Stop and Error"
-    },
-    {
-      "parameters": {
-        "url": "=https://dummyjson.com/products/{{ $json.product_id }}",
-        "options": {}
-      },
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.5,
-      "position": [
-        448,
-        -96
-      ],
-      "id": "7f593b08-063b-487d-b410-19a17e77b83b",
-      "name": "Fetch_Catalog_Product",
-      "retryOnFail": true,
-      "onError": "continueErrorOutput"
-    },
-    {
-      "parameters": {
-        "schema": {
-          "__rl": true,
-          "mode": "list",
-          "value": "public"
-        },
-        "table": {
-          "__rl": true,
-          "value": "error_dlq",
-          "mode": "list",
-          "cachedResultName": "error_dlq"
-        },
-        "columns": {
-          "mappingMode": "defineBelow",
-          "value": {
-            "source_workflow": "02_order_processor_worker",
-            "failed_node": "Fetch_Catalog_Product",
-            "error_message": "={{ $json.error.message || 'Catalog product lookup failed' }}"
-          },
-          "matchingColumns": [
-            "id"
-          ],
-          "schema": [
-            {
-              "id": "id",
-              "displayName": "id",
-              "required": false,
-              "defaultMatch": true,
-              "display": true,
-              "type": "number",
-              "canBeUsedToMatch": true,
-              "removed": true
-            },
-            {
-              "id": "source_workflow",
-              "displayName": "source_workflow",
-              "required": true,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "canBeUsedToMatch": true
-            },
-            {
-              "id": "failed_node",
-              "displayName": "failed_node",
-              "required": true,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "canBeUsedToMatch": true
-            },
-            {
-              "id": "error_message",
-              "displayName": "error_message",
-              "required": true,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "canBeUsedToMatch": true
-            },
-            {
-              "id": "payload",
-              "displayName": "payload",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "object",
-              "canBeUsedToMatch": true,
-              "removed": true
-            },
-            {
-              "id": "execution_url",
-              "displayName": "execution_url",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "canBeUsedToMatch": true,
-              "removed": true
-            },
-            {
-              "id": "resolved",
-              "displayName": "resolved",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "boolean",
-              "canBeUsedToMatch": true,
-              "removed": true
-            },
-            {
-              "id": "created_at",
-              "displayName": "created_at",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "dateTime",
-              "canBeUsedToMatch": true,
-              "removed": true
-            }
-          ],
-          "attemptToConvertTypes": false,
-          "convertFieldsToString": false
-        },
-        "options": {}
-      },
-      "type": "n8n-nodes-base.postgres",
-      "typeVersion": 2.9,
-      "position": [
-        672,
-        0
-      ],
-      "id": "2efd683c-21bc-4c43-8d76-733804a7336e",
-      "name": "Log_Catalog_DLQ",
-      "credentials": {
-        "postgres": {
-          "id": "X8ByQcrnDy0eInPg",
-          "name": "Postgres account"
-        }
-      }
-    },
-    {
-      "parameters": {
-        "operation": "upsert",
-        "schema": {
-          "__rl": true,
-          "mode": "list",
-          "value": "public"
-        },
-        "table": {
-          "__rl": true,
-          "value": "orders",
-          "mode": "list",
-          "cachedResultName": "orders"
-        },
-        "columns": {
-          "mappingMode": "defineBelow",
-          "value": {
-            "order_id": "={{ $('When Executed by Another Workflow').item.json.order_id }}",
-            "customer_name": "={{ $('When Executed by Another Workflow').item.json.customer_name }}",
-            "customer_email": "={{ $('When Executed by Another Workflow').item.json.customer_email }}",
-            "product_id": "={{ $json.id }}",
-            "product_title": "={{ $json.title }}",
-            "quantity": "={{ $('When Executed by Another Workflow').item.json.quantity }}",
-            "unit_price": "={{ $json.price }}",
-            "total_amount": "={{ Math.round($json.price * $('When Executed by Another Workflow').item.json.quantity * 100) / 100 }}",
-            "status": "processed"
-          },
-          "matchingColumns": [
-            "order_id"
-          ],
-          "schema": [
-            {
-              "id": "id",
-              "displayName": "id",
-              "required": false,
-              "defaultMatch": true,
-              "display": true,
-              "type": "number",
-              "canBeUsedToMatch": true,
-              "removed": true
-            },
-            {
-              "id": "order_id",
-              "displayName": "order_id",
-              "required": true,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "canBeUsedToMatch": true,
-              "removed": false
-            },
-            {
-              "id": "customer_name",
-              "displayName": "customer_name",
-              "required": true,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "canBeUsedToMatch": false
-            },
-            {
-              "id": "customer_email",
-              "displayName": "customer_email",
-              "required": true,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "canBeUsedToMatch": false
-            },
-            {
-              "id": "product_id",
-              "displayName": "product_id",
-              "required": true,
-              "defaultMatch": false,
-              "display": true,
-              "type": "number",
-              "canBeUsedToMatch": false
-            },
-            {
-              "id": "product_title",
-              "displayName": "product_title",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "canBeUsedToMatch": false
-            },
-            {
-              "id": "quantity",
-              "displayName": "quantity",
-              "required": true,
-              "defaultMatch": false,
-              "display": true,
-              "type": "number",
-              "canBeUsedToMatch": false
-            },
-            {
-              "id": "unit_price",
-              "displayName": "unit_price",
-              "required": true,
-              "defaultMatch": false,
-              "display": true,
-              "type": "number",
-              "canBeUsedToMatch": false
-            },
-            {
-              "id": "total_amount",
-              "displayName": "total_amount",
-              "required": true,
-              "defaultMatch": false,
-              "display": true,
-              "type": "number",
-              "canBeUsedToMatch": false
-            },
-            {
-              "id": "status",
-              "displayName": "status",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "canBeUsedToMatch": false
-            },
-            {
-              "id": "created_at",
-              "displayName": "created_at",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "dateTime",
-              "canBeUsedToMatch": false,
-              "removed": true
-            },
-            {
-              "id": "updated_at",
-              "displayName": "updated_at",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "dateTime",
-              "canBeUsedToMatch": false,
-              "removed": true
-            }
-          ],
-          "attemptToConvertTypes": false,
-          "convertFieldsToString": false
-        },
-        "options": {}
-      },
-      "type": "n8n-nodes-base.postgres",
-      "typeVersion": 2.9,
-      "position": [
-        672,
-        -192
-      ],
-      "id": "aff989e8-f0fd-4ef3-bd2f-8fdf93e436ca",
-      "name": "Upsert_Order_Postgres",
-      "credentials": {
-        "postgres": {
-          "id": "X8ByQcrnDy0eInPg",
-          "name": "Postgres account"
-        }
-      }
-    },
-    {
-      "parameters": {
-        "binaryPropertyName": "order_receipt_csv",
-        "options": {
-          "fileName": "=receipt_{{ $json.order_id }}.csv"
-        }
-      },
-      "type": "n8n-nodes-base.convertToFile",
-      "typeVersion": 1.2,
-      "position": [
-        896,
-        -192
-      ],
-      "id": "59cef952-5f85-4822-a2b6-7d52d3cf3513",
-      "name": "Generate_CSV_Receipt"
-    }
-  ],
-  "pinData": {},
-  "connections": {
-    "When Executed by Another Workflow": {
-      "main": [
-        [
-          {
-            "node": "Validate_Quantity",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Validate_Quantity": {
-      "main": [
-        [
-          {
-            "node": "Fetch_Catalog_Product",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Stop and Error",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Fetch_Catalog_Product": {
-      "main": [
-        [
-          {
-            "node": "Upsert_Order_Postgres",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Log_Catalog_DLQ",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Upsert_Order_Postgres": {
-      "main": [
-        [
-          {
-            "node": "Generate_CSV_Receipt",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    }
-  },
-  "active": false,
-  "settings": {
-    "executionOrder": "v1",
-    "binaryMode": "separate"
-  },
-  "versionId": "d6e52e36-7ea4-45c1-9c0c-719430a67ae5",
-  "meta": {
-    "templateCredsSetupCompleted": true,
-    "instanceId": "c734aa058f67c77efc0d81d47716c8fd9f15ea4114a1120658af7f4ef0e82ce7"
-  },
-  "nodeGroups": [],
-  "id": "FbLeIicNAx8BH5Uv",
-  "tags": []
+    "name":  "02_order_processor_worker",
+    "nodes":  [
+                  {
+                      "parameters":  {
+                                         "inputSource":  "passthrough"
+                                     },
+                      "type":  "n8n-nodes-base.executeWorkflowTrigger",
+                      "typeVersion":  1.3,
+                      "position":  [
+                                       0,
+                                       0
+                                   ],
+                      "id":  "16c953ee-2d5f-4af1-a46a-097a96692426",
+                      "name":  "When Executed by Another Workflow"
+                  },
+                  {
+                      "parameters":  {
+                                         "conditions":  {
+                                                            "options":  {
+                                                                            "caseSensitive":  true,
+                                                                            "leftValue":  "",
+                                                                            "typeValidation":  "strict",
+                                                                            "version":  4
+                                                                        },
+                                                            "conditions":  [
+                                                                               {
+                                                                                   "id":  "589f35e4-883f-464b-bc20-886499c1614b",
+                                                                                   "leftValue":  "={{ $json.quantity }}",
+                                                                                   "rightValue":  0,
+                                                                                   "operator":  {
+                                                                                                    "type":  "number",
+                                                                                                    "operation":  "gt"
+                                                                                                }
+                                                                               }
+                                                                           ],
+                                                            "combinator":  "and"
+                                                        },
+                                         "options":  {
+
+                                                     }
+                                     },
+                      "type":  "n8n-nodes-base.if",
+                      "typeVersion":  2.4,
+                      "position":  [
+                                       224,
+                                       0
+                                   ],
+                      "id":  "061b004d-ddf8-40d0-af52-751c5f929656",
+                      "name":  "Validate_Quantity"
+                  },
+                  {
+                      "parameters":  {
+                                         "errorMessage":  "=Invalid order quantity ({{ $json.quantity }}) for order {{ $json.order_id }}"
+                                     },
+                      "type":  "n8n-nodes-base.stopAndError",
+                      "typeVersion":  1,
+                      "position":  [
+                                       448,
+                                       96
+                                   ],
+                      "id":  "121dae4f-6626-450d-959a-240f1deabb78",
+                      "name":  "Stop and Error"
+                  },
+                  {
+                      "parameters":  {
+                                         "url":  "=https://dummyjson.com/products/{{ $json.product_id }}",
+                                         "options":  {
+
+                                                     }
+                                     },
+                      "type":  "n8n-nodes-base.httpRequest",
+                      "typeVersion":  4.5,
+                      "position":  [
+                                       448,
+                                       -96
+                                   ],
+                      "id":  "7f593b08-063b-487d-b410-19a17e77b83b",
+                      "name":  "Fetch_Catalog_Product",
+                      "retryOnFail":  true,
+                      "onError":  "continueErrorOutput"
+                  },
+                  {
+                      "parameters":  {
+                                         "schema":  {
+                                                        "__rl":  true,
+                                                        "mode":  "list",
+                                                        "value":  "public"
+                                                    },
+                                         "table":  {
+                                                       "__rl":  true,
+                                                       "value":  "error_dlq",
+                                                       "mode":  "list",
+                                                       "cachedResultName":  "error_dlq"
+                                                   },
+                                         "columns":  {
+                                                         "mappingMode":  "defineBelow",
+                                                         "value":  {
+                                                                       "source_workflow":  "02_order_processor_worker",
+                                                                       "failed_node":  "Fetch_Catalog_Product",
+                                                                       "error_message":  "={{ $json.error.message || \u0027Catalog product lookup failed\u0027 }}"
+                                                                   },
+                                                         "matchingColumns":  [
+                                                                                 "id"
+                                                                             ],
+                                                         "schema":  [
+                                                                        {
+                                                                            "id":  "id",
+                                                                            "displayName":  "id",
+                                                                            "required":  false,
+                                                                            "defaultMatch":  true,
+                                                                            "display":  true,
+                                                                            "type":  "number",
+                                                                            "canBeUsedToMatch":  true,
+                                                                            "removed":  true
+                                                                        },
+                                                                        {
+                                                                            "id":  "source_workflow",
+                                                                            "displayName":  "source_workflow",
+                                                                            "required":  true,
+                                                                            "defaultMatch":  false,
+                                                                            "display":  true,
+                                                                            "type":  "string",
+                                                                            "canBeUsedToMatch":  true
+                                                                        },
+                                                                        {
+                                                                            "id":  "failed_node",
+                                                                            "displayName":  "failed_node",
+                                                                            "required":  true,
+                                                                            "defaultMatch":  false,
+                                                                            "display":  true,
+                                                                            "type":  "string",
+                                                                            "canBeUsedToMatch":  true
+                                                                        },
+                                                                        {
+                                                                            "id":  "error_message",
+                                                                            "displayName":  "error_message",
+                                                                            "required":  true,
+                                                                            "defaultMatch":  false,
+                                                                            "display":  true,
+                                                                            "type":  "string",
+                                                                            "canBeUsedToMatch":  true
+                                                                        },
+                                                                        {
+                                                                            "id":  "payload",
+                                                                            "displayName":  "payload",
+                                                                            "required":  false,
+                                                                            "defaultMatch":  false,
+                                                                            "display":  true,
+                                                                            "type":  "object",
+                                                                            "canBeUsedToMatch":  true,
+                                                                            "removed":  true
+                                                                        },
+                                                                        {
+                                                                            "id":  "execution_url",
+                                                                            "displayName":  "execution_url",
+                                                                            "required":  false,
+                                                                            "defaultMatch":  false,
+                                                                            "display":  true,
+                                                                            "type":  "string",
+                                                                            "canBeUsedToMatch":  true,
+                                                                            "removed":  true
+                                                                        },
+                                                                        {
+                                                                            "id":  "resolved",
+                                                                            "displayName":  "resolved",
+                                                                            "required":  false,
+                                                                            "defaultMatch":  false,
+                                                                            "display":  true,
+                                                                            "type":  "boolean",
+                                                                            "canBeUsedToMatch":  true,
+                                                                            "removed":  true
+                                                                        },
+                                                                        {
+                                                                            "id":  "created_at",
+                                                                            "displayName":  "created_at",
+                                                                            "required":  false,
+                                                                            "defaultMatch":  false,
+                                                                            "display":  true,
+                                                                            "type":  "dateTime",
+                                                                            "canBeUsedToMatch":  true,
+                                                                            "removed":  true
+                                                                        }
+                                                                    ],
+                                                         "attemptToConvertTypes":  false,
+                                                         "convertFieldsToString":  false
+                                                     },
+                                         "options":  {
+
+                                                     }
+                                     },
+                      "type":  "n8n-nodes-base.postgres",
+                      "typeVersion":  2.9,
+                      "position":  [
+                                       672,
+                                       0
+                                   ],
+                      "id":  "2efd683c-21bc-4c43-8d76-733804a7336e",
+                      "name":  "Log_Catalog_DLQ",
+                      "credentials":  {
+                                          "postgres":  {
+                                                           "id":  "X8ByQcrnDy0eInPg",
+                                                           "name":  "Postgres account"
+                                                       }
+                                      }
+                  },
+                  {
+                      "parameters":  {
+                                         "operation":  "upsert",
+                                         "schema":  {
+                                                        "__rl":  true,
+                                                        "mode":  "list",
+                                                        "value":  "public"
+                                                    },
+                                         "table":  {
+                                                       "__rl":  true,
+                                                       "value":  "orders",
+                                                       "mode":  "list",
+                                                       "cachedResultName":  "orders"
+                                                   },
+                                         "columns":  {
+                                                         "mappingMode":  "defineBelow",
+                                                         "value":  {
+                                                                       "order_id":  "={{ $(\u0027When Executed by Another Workflow\u0027).item.json.order_id }}",
+                                                                       "customer_name":  "={{ $(\u0027When Executed by Another Workflow\u0027).item.json.customer_name }}",
+                                                                       "customer_email":  "={{ $(\u0027When Executed by Another Workflow\u0027).item.json.customer_email }}",
+                                                                       "product_id":  "={{ $json.id }}",
+                                                                       "product_title":  "={{ $json.title }}",
+                                                                       "quantity":  "={{ $(\u0027When Executed by Another Workflow\u0027).item.json.quantity }}",
+                                                                       "unit_price":  "={{ $json.price }}",
+                                                                       "total_amount":  "={{ Math.round($json.price * $(\u0027When Executed by Another Workflow\u0027).item.json.quantity * 100) / 100 }}",
+                                                                       "status":  "processed"
+                                                                   },
+                                                         "matchingColumns":  [
+                                                                                 "order_id"
+                                                                             ],
+                                                         "schema":  [
+                                                                        {
+                                                                            "id":  "id",
+                                                                            "displayName":  "id",
+                                                                            "required":  false,
+                                                                            "defaultMatch":  true,
+                                                                            "display":  true,
+                                                                            "type":  "number",
+                                                                            "canBeUsedToMatch":  true,
+                                                                            "removed":  true
+                                                                        },
+                                                                        {
+                                                                            "id":  "order_id",
+                                                                            "displayName":  "order_id",
+                                                                            "required":  true,
+                                                                            "defaultMatch":  false,
+                                                                            "display":  true,
+                                                                            "type":  "string",
+                                                                            "canBeUsedToMatch":  true,
+                                                                            "removed":  false
+                                                                        },
+                                                                        {
+                                                                            "id":  "customer_name",
+                                                                            "displayName":  "customer_name",
+                                                                            "required":  true,
+                                                                            "defaultMatch":  false,
+                                                                            "display":  true,
+                                                                            "type":  "string",
+                                                                            "canBeUsedToMatch":  false
+                                                                        },
+                                                                        {
+                                                                            "id":  "customer_email",
+                                                                            "displayName":  "customer_email",
+                                                                            "required":  true,
+                                                                            "defaultMatch":  false,
+                                                                            "display":  true,
+                                                                            "type":  "string",
+                                                                            "canBeUsedToMatch":  false
+                                                                        },
+                                                                        {
+                                                                            "id":  "product_id",
+                                                                            "displayName":  "product_id",
+                                                                            "required":  true,
+                                                                            "defaultMatch":  false,
+                                                                            "display":  true,
+                                                                            "type":  "number",
+                                                                            "canBeUsedToMatch":  false
+                                                                        },
+                                                                        {
+                                                                            "id":  "product_title",
+                                                                            "displayName":  "product_title",
+                                                                            "required":  false,
+                                                                            "defaultMatch":  false,
+                                                                            "display":  true,
+                                                                            "type":  "string",
+                                                                            "canBeUsedToMatch":  false
+                                                                        },
+                                                                        {
+                                                                            "id":  "quantity",
+                                                                            "displayName":  "quantity",
+                                                                            "required":  true,
+                                                                            "defaultMatch":  false,
+                                                                            "display":  true,
+                                                                            "type":  "number",
+                                                                            "canBeUsedToMatch":  false
+                                                                        },
+                                                                        {
+                                                                            "id":  "unit_price",
+                                                                            "displayName":  "unit_price",
+                                                                            "required":  true,
+                                                                            "defaultMatch":  false,
+                                                                            "display":  true,
+                                                                            "type":  "number",
+                                                                            "canBeUsedToMatch":  false
+                                                                        },
+                                                                        {
+                                                                            "id":  "total_amount",
+                                                                            "displayName":  "total_amount",
+                                                                            "required":  true,
+                                                                            "defaultMatch":  false,
+                                                                            "display":  true,
+                                                                            "type":  "number",
+                                                                            "canBeUsedToMatch":  false
+                                                                        },
+                                                                        {
+                                                                            "id":  "status",
+                                                                            "displayName":  "status",
+                                                                            "required":  false,
+                                                                            "defaultMatch":  false,
+                                                                            "display":  true,
+                                                                            "type":  "string",
+                                                                            "canBeUsedToMatch":  false
+                                                                        },
+                                                                        {
+                                                                            "id":  "created_at",
+                                                                            "displayName":  "created_at",
+                                                                            "required":  false,
+                                                                            "defaultMatch":  false,
+                                                                            "display":  true,
+                                                                            "type":  "dateTime",
+                                                                            "canBeUsedToMatch":  false,
+                                                                            "removed":  true
+                                                                        },
+                                                                        {
+                                                                            "id":  "updated_at",
+                                                                            "displayName":  "updated_at",
+                                                                            "required":  false,
+                                                                            "defaultMatch":  false,
+                                                                            "display":  true,
+                                                                            "type":  "dateTime",
+                                                                            "canBeUsedToMatch":  false,
+                                                                            "removed":  true
+                                                                        }
+                                                                    ],
+                                                         "attemptToConvertTypes":  false,
+                                                         "convertFieldsToString":  false
+                                                     },
+                                         "options":  {
+
+                                                     }
+                                     },
+                      "type":  "n8n-nodes-base.postgres",
+                      "typeVersion":  2.9,
+                      "position":  [
+                                       672,
+                                       -192
+                                   ],
+                      "id":  "aff989e8-f0fd-4ef3-bd2f-8fdf93e436ca",
+                      "name":  "Upsert_Order_Postgres",
+                      "credentials":  {
+                                          "postgres":  {
+                                                           "id":  "X8ByQcrnDy0eInPg",
+                                                           "name":  "Postgres account"
+                                                       }
+                                      }
+                  },
+                  {
+                      "parameters":  {
+                                         "binaryPropertyName":  "order_receipt_csv",
+                                         "options":  {
+                                                         "fileName":  "=receipt_{{ $json.order_id }}.csv"
+                                                     }
+                                     },
+                      "type":  "n8n-nodes-base.convertToFile",
+                      "typeVersion":  1.2,
+                      "position":  [
+                                       896,
+                                       -192
+                                   ],
+                      "id":  "59cef952-5f85-4822-a2b6-7d52d3cf3513",
+                      "name":  "Generate_CSV_Receipt"
+                  },
+                  {
+                      "parameters":  {
+                                         "content":  "## 02_order_processor_worker\n**Role:** Background Order Processor Sub-Workflow\n- Validates `quantity \u003e 0` in `Validate_Quantity` (raises `Stop and Error` on invalid orders).\n- Fetches live product pricing via `Fetch_Catalog_Product` with retries and routes failures to `Log_Catalog_DLQ`.\n- Persists orders idempotently via `Upsert_Order_Postgres` (`order_id`) and generates `order_receipt_csv`.",
+                                         "height":  240,
+                                         "width":  580,
+                                         "color":  4
+                                     },
+                      "id":  "f791c8b2-264f-4116-b0c9-3338845b0162",
+                      "name":  "Sticky Note - Overview",
+                      "type":  "n8n-nodes-base.stickyNote",
+                      "typeVersion":  1,
+                      "position":  [
+                                       0,
+                                       -492
+                                   ]
+                  }
+              ],
+    "pinData":  {
+
+                },
+    "connections":  {
+                        "When Executed by Another Workflow":  {
+                                                                  "main":  [
+                                                                               [
+                                                                                   {
+                                                                                       "node":  "Validate_Quantity",
+                                                                                       "type":  "main",
+                                                                                       "index":  0
+                                                                                   }
+                                                                               ]
+                                                                           ]
+                                                              },
+                        "Validate_Quantity":  {
+                                                  "main":  [
+                                                               [
+                                                                   {
+                                                                       "node":  "Fetch_Catalog_Product",
+                                                                       "type":  "main",
+                                                                       "index":  0
+                                                                   }
+                                                               ],
+                                                               [
+                                                                   {
+                                                                       "node":  "Stop and Error",
+                                                                       "type":  "main",
+                                                                       "index":  0
+                                                                   }
+                                                               ]
+                                                           ]
+                                              },
+                        "Fetch_Catalog_Product":  {
+                                                      "main":  [
+                                                                   [
+                                                                       {
+                                                                           "node":  "Upsert_Order_Postgres",
+                                                                           "type":  "main",
+                                                                           "index":  0
+                                                                       }
+                                                                   ],
+                                                                   [
+                                                                       {
+                                                                           "node":  "Log_Catalog_DLQ",
+                                                                           "type":  "main",
+                                                                           "index":  0
+                                                                       }
+                                                                   ]
+                                                               ]
+                                                  },
+                        "Upsert_Order_Postgres":  {
+                                                      "main":  [
+                                                                   [
+                                                                       {
+                                                                           "node":  "Generate_CSV_Receipt",
+                                                                           "type":  "main",
+                                                                           "index":  0
+                                                                       }
+                                                                   ]
+                                                               ]
+                                                  }
+                    },
+    "active":  false,
+    "settings":  {
+                     "executionOrder":  "v1",
+                     "binaryMode":  "separate"
+                 },
+    "versionId":  "d6e52e36-7ea4-45c1-9c0c-719430a67ae5",
+    "meta":  {
+                 "templateCredsSetupCompleted":  true,
+                 "instanceId":  "c734aa058f67c77efc0d81d47716c8fd9f15ea4114a1120658af7f4ef0e82ce7"
+             },
+    "nodeGroups":  [
+
+                   ],
+    "id":  "FbLeIicNAx8BH5Uv",
+    "tags":  [
+
+             ]
 }
